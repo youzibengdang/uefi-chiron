@@ -76,6 +76,9 @@
   #
   # UniXNU 需要的库（见 UniXNU docs/porting/uefi-firmware.md「Required integration」）
   #
+  # UniXNULib 是 UniXNU.efi 与 UniXNUDxe 的实现主体（菜单、配置、切片、注入），
+  # 三个 INF 都 <LibraryClasses> 里点名要它；固件自带实现，不链外部 .efi。
+  UniXNULib|UniXNUPkg/Library/UniXNULib/UniXNULib.inf
   HobLib|MdePkg/Library/DxeHobLib/DxeHobLib.inf
   FdtLib|MdePkg/Library/BaseFdtLib/BaseFdtLib.inf
 
