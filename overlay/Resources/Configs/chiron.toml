@@ -1,0 +1,41 @@
+#
+# 小米 MIX 2（chiron）的 BootShim / 固件卷 / boot image 参数。
+# 这份文件由 UniXNU 的 firmware 驱动读取：base+size 会编进 BootShim，boot_image 段给
+# Resources/Scripts/mkbootimg.py 用，并且与设备仓库 board.toml 的 [bootimg] 保持一致。
+#
+
+#
+# Boot Shim Configs
+#
+[boot_shim]
+requires_kernel_header = true
+
+#
+# UEFI FD Configs
+# 0x9FC00000 + 0x300000 = 0x9FC00000..0x9FF00000：
+# 原厂 DTB 的 splash 区止于 0x9F800000，内存止于 0x100000000，这一段是空的。
+# 与同 SoC 的 cheeseburger / enchilada / polaris 同值。
+#
+[uefi_fd]
+base = 0x9FC00000
+size = 0x300000
+
+#
+# Android Boot Image Kernel Configs
+#
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb         = true
+
+#
+# Android Boot Image Configs
+# chiron 是 MIUI 12 / Android 9，boot 分区里是 header v0，page 4096。
+# 与 board.toml [bootimg.image] 逐项一致；boot 分区 64 MiB 是硬上限。
+#
+[boot_image]
+header_version  = 0
+pagesize        = 4096
+base            = 0
+kernel_offset   = 0x8000
+ramdisk_offset  = 0x1000000
+tags_offset     = 0x100

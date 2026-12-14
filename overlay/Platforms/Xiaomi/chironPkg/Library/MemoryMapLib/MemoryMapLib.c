@@ -1,0 +1,93 @@
+#include <Library/MemoryMapLib.h>
+
+/*
+ * Xiaomi Mi MIX 2 (chiron) / MSM8998 v2.1 的 UEFI 内存映射。
+ *
+ * DDR 部分全部对着原厂 runtime.dtb 的保留区算过（tools/check-chiron-dtb-facts.sh 会复核）：
+ *   removed_regions  0x85800000 + 0x3700000  → 0x85800000..0x88F00000
+ *   modem_region     0x8d000000 + 0x7000000  → 0x8d000000..0x94000000
+ *   pil_video        0x94000000 + 0x500000
+ *   pil_mba          0x94500000 + 0x200000
+ *   pil_slpi         0x94700000 + 0xf00000   → 止于 0x95600000
+ *   pil_ipa_gpu      0x95600000 + 0x100000   → 止于 0x95700000
+ *   splash_region    0x9d400000 + 0x2400000  → 0x9d400000..0x9F800000
+ *
+ * 与 OnePlus 5 模板（cheeseburgerPkg）相比只有一处数值改动：「DXE Heap」原来从 0x94000000
+ * 起 148 MiB，会盖住 chiron 的 video/mba/slpi/ipa_gpu 四段 PIL 保留区；这里改成从
+ * 0x95700000 起、止于 splash 起点 0x9d400000（125 MiB），是 chiron 自己 DTB 里真正空出来的
+ * 那一段。其余 DDR 行与模板相同，因为 0x9F800000..0x100000000 这段尾巴两块板子一模一样。
+ *
+ * 寄存器区间个别长度按 chiron 的 DTB 校正过：GCC 0xB0000（DTB 实测）、UFS 0x20000 覆盖
+ * ufshc+ufsphy+ufsice、USB30_PRIM 0x11B000 覆盖 ssusb 与 QUSB2 PHY 所在的 PERIPH_SS。
+ */
+
+STATIC
+EFI_MEMORY_REGION_DESCRIPTOR
+gMemoryDescriptor[] = {
+  // Name, Address, Length, HobOption, ResourceType, ResourceAttribute, MemoryType, ArmAttribute
+
+  // DDR Regions
+  {"Kernel",             0x80000000, 0x05800000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+  {"SMEM",               0x86000000, 0x00200000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
+  {"DXE Heap",           0x95700000, 0x07D00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
+  {"Display Reserved",   0x9D400000, 0x02400000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
+  {"FV Region",          0x9F800000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  {"ABOOT FV",           0x9FA00000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
+  {"UEFI FD",            0x9FC00000, 0x00300000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"SEC Heap",           0x9FF00000, 0x0008C000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  {"MMU PageTables",     0x9FF8D000, 0x00003000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  {"UEFI Stack",         0x9FF90000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
+  {"DBI Dump",           0x9FFD0000, 0x00027000, AddMem, SYS_MEM, SYS_MEM_CAP, RtData, WRITE_BACK_XN},
+  {"Log Buffer",         0x9FFF7000, 0x00008000, AddMem, SYS_MEM, SYS_MEM_CAP, RtData, WRITE_BACK_XN},
+  {"Info Blk",           0x9FFFF000, 0x00001000, AddMem, SYS_MEM, SYS_MEM_CAP, RtData, WRITE_BACK_XN},
+
+  // Other Memory Regions
+  {"IMEM_Base",          0x14680000, 0x00040000, NoHob,  MMAP_IO, INITIALIZED, Conv, NS_DEVICE},
+  {"IMEM_Cookie_Base",   0x146BF000, 0x00001000, AddDev, MMAP_IO, INITIALIZED, Conv, NS_DEVICE},
+  {"QDSS_STM",           0x16000000, 0x01000000, AddDev, MMAP_IO, INITIALIZED, Conv, NS_DEVICE},
+
+  // Register Regions
+  {"BOOT_CONFIG",        0x00070000, 0x00010000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"GCC CLK CTL",        0x00100000, 0x000B0000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"UFS_RUMI",           0x00620000, 0x00020000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"RPM MSG RAM",        0x00778000, 0x00008000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"SECURITY CONTROL",   0x00780000, 0x00007000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"PRNG_CFG_PRNG",      0x00790000, 0x00010000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"MPM2_SLP_CNTR",      0x010A3000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"MPM2_TSENS0",        0x010AA000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"MPM2_TSENS0_TM",     0x010AB000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"MPM2_PSHOLD",        0x010AC000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"MPM2_TSENS1",        0x010AD000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"MPM2_TSENS1_TM",     0x010AE000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"PCIE WRAPPER AHB",   0x01C00000, 0x00007000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"UFS UFS REGS",       0x01DA0000, 0x00020000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"CRYPTO0 CRYPTO",     0x01DC0000, 0x00040000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"TCSR_TCSR_REGS",     0x01FC0000, 0x00026000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"TLMM CSR",           0x03400000, 0x00C00000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"GPMU_DRAM",          0x05026000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"GPMU_BLOCK0",        0x0502A000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"GPU_ISENSE",         0x05030000, 0x00002000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"GPUCC",              0x05065000, 0x00009000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"QDSS_QDSS",          0x06000000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"HMSS_QLL",           0x06400000, 0x00200000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"PMIC ARB SPMI",      0x08000000, 0x02800000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"USB30_PRIM",         0x0A800000, 0x0011B000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"USB_RUMI",           0x0A920000, 0x00010000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"PERIPH_SS",          0x0C000000, 0x00200000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"MMSS",               0x0C800000, 0x00800000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"APCS_CC",            0x17800000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"QTIMER",             0x17900000, 0x00030000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"APCS_GIC500_GICD",   0x17A00000, 0x00010000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"APCS_GIC500_GICR",   0x17B00000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},
+  {"PCIE WRAPPER AXI",   0x1B000000, 0x01000000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE}
+};
+
+VOID
+GetMemoryMap (
+  OUT EFI_MEMORY_REGION_DESCRIPTOR **MemoryDescriptor,
+  OUT UINT8                         *MemoryDescriptorCount)
+{
+  // Pass Data
+  *MemoryDescriptor      = gMemoryDescriptor;
+  *MemoryDescriptorCount = ARRAY_SIZE (gMemoryDescriptor);
+}

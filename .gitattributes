@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.toml text eol=lf
+*.inc text eol=lf
+*.dsc text eol=lf
+*.fdf text eol=lf
+*.dtb -text
+*.efi -text
